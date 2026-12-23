@@ -16,18 +16,19 @@ Model output is input from a stranger. It is usually right, sometimes cut off ha
 
 ## Procedure
 
+0. **If the code already exists, audit it first.** Check it against the Output table below and list each gap before changing anything.
 1. **Define the contract.** Write the exact shape you need: field names, types, allowed values, required or optional, length limits. Decide what "unknown" looks like for each field. Use null for "the model could not tell". Never let it share a value with "no" or with empty.
-2. **Force the shape at the source.** Use the provider's structured output or forced tool call feature so the model must fill your schema. Do not ask for JSON in prose and then hunt for braces.
+2. **Force the shape at the source.** Use the provider's structured output or forced tool call feature so the model must fill your schema. Do not ask for JSON in prose and then hunt for braces. If you cannot force structured output, parse strictly: accept only bare JSON, and treat anything else (prose around it, code fences) as a failed attempt.
 3. **Put field rules inside the schema.** Limits and guidance for a field go in that field's own description in the schema, not only in the system prompt. Models tend to follow the instruction that sits next to the field.
-4. **Check for truncation before parsing.** Read the stop reason on every response. If the model stopped because it hit the token limit, the object is incomplete. Treat it as a failed attempt even if it parses.
+4. **Check for truncation before parsing.** Read the stop reason on every response. If the model stopped because it hit the token limit, the object is incomplete. Treat it as a failed attempt even if it parses. If your client wrapper discards the stop reason, change the wrapper to return it.
 5. **Size the token budget from real outputs.** Measure a handful of real responses, including the longest realistic case, and set the limit well above that. If the model reasons before answering, the limit may have to cover the reasoning too.
-6. **Validate with a real validator.** Run the parsed object through schema validation in code. Check types for real: test "is this actually a list", not "is this truthy". A fallback like `value || []` catches null but lets a wrong-typed value straight through.
+6. **Validate with a real validator.** Run the parsed object through schema validation in code. A schema library is one option, and hand-written type and range checks are acceptable too. Check types for real: test "is this actually a list", not "is this truthy". A fallback like `value || []` catches null but lets a wrong-typed value straight through.
 7. **Run deterministic checks in code.** Anything that can be measured gets measured: length in range, required phrases present, banned phrases absent, numbers inside bounds, links not empty, IDs that exist. Do not ask a second model to judge what a simple function can check.
-8. **Retry a bounded number of times, with the miss.** On failure, retry at most 2 or 3 times. Tell the model exactly what was wrong and by how much ("article is 640 words, required 900 to 1,200"). Redo only the failing part and keep parts that already passed.
+8. **Retry a bounded number of times, with the miss.** On failure, retry at most 2 or 3 times. Tell the model exactly what was wrong and by how much ("article is 640 words, required 900 to 1,200"). For multi-part jobs, redo only the failing part and keep parts that already passed.
 9. **Fall back safely.** After the last retry, do not ship the bad output and do not drop the item silently. Mark it with an explicit failed or needs-review state, keep the reason, and move on to the next item.
 10. **Never trim silently.** If text is too long, send it back for a rewrite with the limit stated. If you must cut in code, cut at a sentence boundary. Do not chop mid-word and add dots.
 11. **Keep the raw output.** Store the unparsed response next to the parsed result. When someone disputes a result, the raw text settles it. It is also how you debug a parser.
-12. **Cap the spend.** Put a maximum number of model calls per item and per request in code, counting retries.
+12. **Cap the spend.** Put a maximum number of model calls per item and per run in code, counting retries. A run is one execution of the whole job.
 13. **Save real responses as fixtures.** Capture a few real provider responses and run your parser against them in tests. When parsing suddenly returns nothing, re-capture first. The response shape probably moved.
 
 ## Output
@@ -37,7 +38,7 @@ LLM OUTPUT HARDENING: <step name>
 
 Contract: <fields, types, limits, how "unknown" is represented>
 Forced structure: <method used> | NOT FORCED (reason)
-Token limit: <n>, largest measured output: <n>
+Token limit: <n>, largest measured output: <n | not measurable>
 
 | Check | In place? | Where | Notes |
 |-------|-----------|-------|-------|
@@ -51,7 +52,7 @@ Token limit: <n>, largest measured output: <n>
 | Explicit failed or needs-review state | | | |
 | Never trimmed silently (rewrite, or cut at a sentence boundary) | | | |
 | Raw output stored | | | |
-| Call cap per item and per request | | | |
+| Call cap per item and per run | | | |
 | Fixture tests | | | |
 
 Changes made: <list>

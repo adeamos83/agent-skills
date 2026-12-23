@@ -9,7 +9,7 @@ This skill reviews a workflow that already exists. It answers four questions: wh
 
 For rules on building a new workflow, use the `n8n-execution-rules` skill. This audit applies those rules to something already built.
 
-n8n's plans and counting rules change. Check current n8n docs before quoting a limit or a count rule, and say when a number is from memory. The count rules this audit relies on were checked against docs.n8n.io in December 2026: a Schedule Trigger counts every time it fires, a polling trigger counts only when it finds new data, a webhook counts every inbound request that activates it, and manual runs, Execute Sub-workflow calls, and error-workflow runs do not count (https://docs.n8n.io/build/understand-workflows/understand-executions). The docs do not list plan limits. Get the limit from the user or their n8n Cloud console.
+n8n's plans and counting rules change. The rules listed in this skill can be quoted as written. Re-check the current n8n docs only when quoting a limit or a count rule that is not listed in this skill, and say when a number is from memory. The count rules this audit relies on were checked against docs.n8n.io in December 2026: a Schedule Trigger counts every time it fires, a polling trigger counts only when it finds new data, a webhook counts every inbound request that activates it, and manual runs, Execute Sub-workflow calls, and error-workflow runs do not count (https://docs.n8n.io/build/understand-workflows/understand-executions). The docs list no plan limits except the free trial's 1,000 executions. Get the limit from the user or their n8n Cloud console.
 
 ## When to use
 
@@ -21,20 +21,21 @@ n8n's plans and counting rules change. Check current n8n docs before quoting a l
 ## Procedure
 
 1. **Get the real workflow.** Read the workflow JSON or fetch it from the instance. Audit the nodes and settings, not the workflow's name or description. Descriptions drift from what the nodes do.
-2. **Get the execution history if you can.** Count runs per day, success versus error, and typical duration. If you cannot reach it, say so and mark cost findings as estimates.
+2. **Get the execution history if you can.** Use the n8n API executions endpoint, or an n8n MCP executions tool if one is available. Count runs per day, success versus error, and typical duration. Otherwise ask the user for the count. If neither works, say so and mark cost findings as estimates.
 3. **Walk it node by node.** In one line each: what the node does, what it reads, what it writes. Give the user this plain-language walkthrough first.
 4. **Find the intent before calling something a bug.** Execution timing shows how often something runs, never why. If a schedule looks odd (for example an hourly trigger feeding a time-of-day check), look for a deliberate reason such as time zone handling. Report it as a tradeoff with a cheaper option, not as a mistake.
 5. **Audit the trigger and cost.**
    - What type of trigger is it? Is a cheaper type available (a native webhook-based trigger, then a generic webhook, then a native polling trigger, then a schedule)?
-   - Estimate executions per month. Every 5 minutes is about 8,640. Every 15 minutes is about 2,880. Hourly is about 720.
+   - Estimate executions per month for each trigger. For a schedule, that is 43,200 divided by the interval in minutes (30-day month). Every 5 minutes is about 8,640. Every 15 minutes is about 2,880. Hourly is about 720.
    - How many runs do nothing? Where is the "nothing new" exit, and how many nodes run before it?
    - Does one run process a whole batch, or one item per run?
    - Does it call another workflow through a webhook when Execute Sub-workflow would do?
-6. **Audit runaway risk.**
+   - Is a polling or schedule interval under 1 hour? If so, is there a written reason (a sticky note, or the user's answer)? If not, report it and ask for the reason.
+6. **Audit runaway risk.** Keep two cases apart. An in-run loop with no exit is one execution that never ends, and the workflow timeout catches it. A trigger feedback loop is a workflow that writes to what its trigger watches, so every run starts another and the quota drains.
    - Does it write to the same resource its trigger watches? If so, are its own writes tagged and filtered right after the trigger?
    - Does every loop and every pagination have an explicit exit or a cap?
-   - Does it call itself, directly or through another workflow? Is there a run counter that stops it? If the counter uses workflow static data (`$getWorkflowStaticData('global')` in a Code node), note that static data is not saved on manual test runs, so the counter is unproven until a published, triggered run has been seen to stop (https://docs.n8n.io/build/code-in-n8n/cookbook/built-in-methods-and-variables-examples/getworkflowstaticdata, checked December 2026).
-   - Is a workflow timeout set?
+   - Does it call itself, directly or through another workflow? Is there a run counter that stops it? If the counter uses workflow static data (`$getWorkflowStaticData('global')` in a Code node), note that static data is not saved on manual or test runs, so the counter is unproven until a published, triggered run has been seen to stop (https://docs.n8n.io/build/code-in-n8n/cookbook/built-in-methods-and-variables-examples/getworkflowstaticdata, checked December 2026).
+   - Is a workflow timeout set? In the workflow JSON this is `settings.executionTimeout`. If the key is absent, no timeout is set at workflow level. An instance default may still apply, so list it under "Still to check by the user".
    - Are schedule units correct (seconds versus minutes)?
 7. **Audit duplicates and idempotency.**
    - For webhooks: is there a dedupe on event ID or a stable hash at the start? Does it respond right away, before heavy work, so the sender does not time out and retry?
@@ -42,11 +43,11 @@ n8n's plans and counting rules change. Check current n8n docs before quoting a l
    - Do Merge nodes with more than two inputs have the input count set?
    - Do writes use upsert or a unique key, so a retry updates instead of duplicating?
 8. **Audit error handling.**
-   - Is a shared error workflow attached? Does that error workflow have no error workflow of its own?
+   - Is a shared error workflow attached? In the workflow JSON this is `settings.errorWorkflow`. If the key is absent, none is set at workflow level. An instance default may still apply, so list it under "Still to check by the user". Does that error workflow have no error workflow of its own?
    - Is Retry On Fail used only on network and API nodes, with 2 to 3 tries, and not on errors that will never succeed (400, 401)?
-   - Is Retry On Fail combined with an On Error "Continue" option on the same node? The docs do not say how the two interact, so report it as "untested combination", not as a confirmed bug, and recommend a test with a forced failure.
+   - Is Retry On Fail combined with an On Error "Continue" option on the same node? The docs do not say how the two interact, so report it as MEDIUM, noted as an unverified interaction ("untested combination"), not as a confirmed bug, and recommend a test with a forced failure.
    - Do validation failures stop the run, or slide through because On Error is set to a Continue option?
-   - If the workflow stopped running entirely, would anyone know?
+   - Whether anyone would know if the workflow stopped running entirely cannot be answered from the JSON. List it under "Still to check by the user".
 9. **Audit secrets and structure.**
    - Are any keys, tokens, or passwords typed into Code nodes, HTTP headers, URLs, or parameters instead of credentials? Report the node name only. Never print the value.
    - Is test data still pinned?
@@ -54,7 +55,7 @@ n8n's plans and counting rules change. Check current n8n docs before quoting a l
    - Are nodes named by what they do?
    - For high-volume workflows, is "Save successful production executions" set to "Do not save" in the workflow's Settings? (https://docs.n8n.io/deploy/use-n8n-cloud/configure-cloud/manage-your-data, checked December 2026)
 10. **Rank and write fixes.** CRITICAL: can loop, double-charge, double-send, or leak a secret. HIGH: wastes a large share of quota, or fails with nobody told. MEDIUM: fragile or wasteful but contained. LOW: naming and tidiness. Every finding gets one concrete fix naming the node and the setting.
-11. **Do not change the live workflow without the user's OK.** Present the table first. If asked to apply fixes, change one thing at a time, keep the workflow inactive while editing where possible, test with a manual run, and prefer disabling a node over deleting it when its purpose is unclear.
+11. **Do not change the live workflow without the user's OK.** Present the table first. If asked to apply fixes, change one thing at a time, keep the workflow unpublished while editing where possible (unpublish is also called deactivate), test with a manual run, and prefer disabling a node over deleting it when its purpose is unclear.
 
 ## Output
 
@@ -66,7 +67,7 @@ What it does
 2. <node name>: <one line>
 
 Cost
-- Trigger: <type>, fires <how often>
+- Trigger: <type>, fires <how often> (one line per trigger)
 - Estimated executions per month: <n> (measured from history | estimated from config)
 - Runs that do nothing: <n or percent>
 - Plan limit, if known: <n>
@@ -79,7 +80,7 @@ Findings
 
 After the fixes
 - Estimated executions per month: <n>
-- Still to check by the user: <credentials, items the agent could not see>
+- Still to check by the user: <credentials, instance default timeout and error workflow, whether anyone would know if the workflow stopped running, items the agent could not see>
 - Recheck the execution count 24 hours after publishing.
 ```
 

@@ -13,7 +13,7 @@ n8n's plans and counting rules change. The facts marked with a doc link below we
 
 Source for this whole section, checked December 2026: https://docs.n8n.io/build/understand-workflows/understand-executions
 
-- Only production executions count toward the plan's execution quota: runs started automatically by a trigger, a schedule, or polling. Agents and workflows share the same quota.
+- Only production executions count toward the plan's execution quota: runs started automatically by a trigger, a schedule, or polling.
 - **Schedule Trigger:** 1 execution every time it fires, regardless of outcome. That includes runs with nothing to do and runs that fail.
 - **Native polling trigger** (the docs give Google Drive Trigger as the example): 1 execution only when new data is found. Polls that return no results do not count.
 - **Webhook:** 1 execution for every inbound request that activates the trigger, including requests with an empty body.
@@ -31,7 +31,7 @@ Never default to "Schedule Trigger + HTTP Request + IF anything new?" when a nat
 
 Before building, state three things: **the trigger type, why, and the estimated executions per month.**
 
-Reference: every 5 minutes is about 8,640 per month. Every 15 minutes is about 2,880. Hourly is about 720. Compare that to the user's plan limit. Do not quote a plan limit from memory. The docs do not list one and point to the pricing page instead (https://docs.n8n.io/deploy/use-n8n-cloud/start-your-free-trial, checked December 2026). Ask the user for their limit, or have them read it from the Overview page of the n8n Cloud console, which shows the plan and execution usage.
+Reference: every 5 minutes is about 8,640 per month. Every 15 minutes is about 2,880. Hourly is about 720. Compare that to the user's plan limit. Do not quote a plan limit from memory. The docs list no plan limits except the free trial's 1,000 executions, and point to the pricing page instead (https://docs.n8n.io/deploy/use-n8n-cloud/start-your-free-trial, checked December 2026). Ask the user for their limit, or have them read it from the Overview page of the n8n Cloud console, which shows the plan and execution usage.
 
 ## 2. If polling or scheduling is unavoidable
 
@@ -44,7 +44,7 @@ Reference: every 5 minutes is about 8,640 per month. Every 15 minutes is about 2
 
 ## 3. Every webhook
 
-- Reject health checks, retries, and irrelevant events as early as possible, before heavy work starts.
+- Reject health checks, retries, and irrelevant events as early as possible, before heavy work starts. Use the Webhook node's own filtering options where available. Otherwise put an IF or Filter node directly after the trigger.
 - Enable "Ignore Bots" where relevant.
 - Validate, then **respond immediately** (200 or 202) before heavy work, so the sender does not time out and retry.
 - Add idempotency at the start: dedupe on the event ID or a stable hash (Remove Duplicates, a Data Table, or a database unique key for money-critical flows).
@@ -57,7 +57,7 @@ Reference: every 5 minutes is about 8,640 per month. Every 15 minutes is about 2
 - Every loop needs an explicit exit (a `$runIndex` check or a max-iterations counter). Cap pagination.
 - Self-calling or recursive flows need a run counter that throws after N runs. Two places to keep it:
   - A data table (a Data Table node reads the count at the start and upserts it at the end). Data tables keep their data in test runs.
-  - Workflow static data, read in a JavaScript Code node with `$getWorkflowStaticData('global')`. Static data is not available when testing a workflow. It is saved only when the workflow is published and started by a trigger or webhook, so a manual run cannot prove the counter works. The docs call it experimental and say it may be unreliable under high-frequency executions. Source, checked December 2026: https://docs.n8n.io/build/code-in-n8n/cookbook/built-in-methods-and-variables-examples/getworkflowstaticdata
+  - Workflow static data, read in a JavaScript Code node with `$getWorkflowStaticData('global')`. Static data is not saved on manual or test runs. It is saved only when the workflow is published and started by a trigger or webhook, so a manual run cannot prove the counter works. The docs call it experimental and say it may be unreliable under high-frequency executions. Source, checked December 2026: https://docs.n8n.io/build/code-in-n8n/cookbook/built-in-methods-and-variables-examples/getworkflowstaticdata
 - Set a workflow timeout in Workflow Settings on every production workflow.
 - Double-check Schedule Trigger units (seconds versus minutes) before publishing.
 
@@ -80,7 +80,7 @@ Reference: every 5 minutes is about 8,640 per month. Every 15 minutes is about 2
 ## 7. After go-live
 
 - Remind the user to check the execution count 24 hours after publishing.
-- If quota is draining: deactivate the workflow first, then debug.
+- If quota is draining: unpublish the workflow first (unpublish is also called deactivate), then debug.
 
 ## When reviewing an existing workflow
 
@@ -91,6 +91,6 @@ Use the `n8n-workflow-audit` skill. It holds the full audit checklist and the fi
 Looked for on docs.n8n.io in December 2026 and not found. Do not state these as fact. Check the current docs or the user's own account first.
 
 - **What happens when the plan's execution quota runs out.** The docs describe what counts toward the quota. They do not say whether new executions fail, queue, or are refused, or whether triggers keep firing. (The docs do describe admin-set workflow execution limits, which are a separate feature: when one is reached, n8n refuses new counted executions before they start and creates no execution record. Source: https://docs.n8n.io/administer/policies-and-limits/limit-workflow-executions)
-- **The Starter plan's monthly execution limit.** The docs give no number and send readers to the pricing page. The only execution figure in the docs is the free trial's limit of 1000 executions.
+- **The Starter plan's monthly execution limit.** The docs give no number and send readers to the pricing page. The only execution figure in the docs is the free trial's limit of 1,000 executions.
 - **Whether Retry On Fail is skipped when an On Error "Continue" option is set on the same node.** The docs describe each setting separately and say nothing about the combination. Test it on the user's n8n version before relying on either behavior.
 - **Overage pricing on any plan.**

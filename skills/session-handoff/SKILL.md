@@ -13,7 +13,7 @@ The receiving session may have nothing: no memory of the user, no stored prefere
 
 ## Producing the block
 
-Output the whole thing as one fenced markdown code block, so the copy button takes all of it in one go.
+Output the whole thing as one fenced markdown code block, so the copy button takes all of it in one go. If the handoff content itself contains code fences, use a four-backtick outer fence.
 
 Put nothing before it except a single short line. Put nothing after it except one question: "Anything wrong or missing?"
 
@@ -54,7 +54,9 @@ How we agreed to work on it. The method, the order, the review points.
 
 ## Decided
 Each line: the decision, then the reason in a few words.
-Rejected options: each option that was ruled out, then the reason in a few words.
+
+## Rejected options
+Each line: the option that was ruled out, then the reason in a few words.
 
 ## Open
 Each line: the question, and the options currently on the table.
@@ -65,13 +67,16 @@ Anything the assistant got wrong, or that the user pushed back on. These carry o
 ## Next
 The single first action for the next session.
 
+## Run or verify
+The command to run the work or verify the current state, and what a good result looks like.
+
 ## Files and links
 Names, paths, and where things live. Enough for a new session to find them.
 ```
 
-The `Working with` section stays as written, every time. It is what makes the block work in a bare session. The user fills it in once when they install the skill.
+The `Working with` section goes in every block. It is what makes the block work in a bare session. The user can fill it in once, in the template above, when they install the skill.
 
-If the `Working with` section still holds the placeholder text from the template above, never emit it. Fill the section from what the conversation shows about the user, and ask for any line you cannot fill. A block never goes out with a bracketed note or a placeholder line in it.
+If the `Working with` section still holds the placeholder text from the template above, never emit it. Fill the section from what the conversation shows about the user. If you cannot fill a line, ask the user before emitting the block. If nobody can answer, omit the line. A block never goes out with a bracketed note or a placeholder line in it.
 
 ### Length
 

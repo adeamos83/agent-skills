@@ -17,7 +17,7 @@ A gate is any check that decides whether something is allowed to continue: a val
 ## Procedure
 
 1. **List the gates.** Search for every place a decision is made about continuing: validators, auth and identity checks, caps and limits, approval and "enabled" flags, dedupe lookups, filters, status checks, and any `if` before a write, a send, or a paid call.
-2. **For each gate, ask the six questions.** What happens when:
+2. **For each gate, ask the six questions.** Answer all six for every gate. If a question does not apply, write n/a. Do not skip it. What happens when:
    - the check throws an error?
    - the check times out?
    - the data it needs is missing or empty?
@@ -38,12 +38,12 @@ A gate is any check that decides whether something is allowed to continue: a val
 5. **Rate the damage.** HIGH: money spent, something sent or published, a false claim shown to a customer, data lost. MEDIUM: wrong numbers in a report, work silently skipped. LOW: cosmetic or easily caught.
 6. **Rewrite to fail closed.** The rule: only an explicit, positive result opens the gate.
    - Errors and timeouts stop the item and record why.
-   - Keep three states where three exist: yes, no, unknown. Never fold unknown into either.
+   - Keep three states where three exist: yes, no, unknown. Never fold unknown into either. When you change a boolean gate to yes, no, or unknown, update every caller so it opens only on an explicit yes.
    - Default statuses mean "not started". Success is written only by the step that succeeded.
    - Failures are recorded and counted, never dropped. A report states how many checks ran and how many failed to run. A check that failed to run is unknown. It is never added to the no count, and never removed from the total.
    - Validate everything first, then do the expensive or visible work. If validation fails, produce nothing.
    - Put the gate before the branch, not inside one side of it.
-7. **Make the stop visible.** A gate that fails closed and tells nobody just moves the silence. Each stop writes a record with the reason and raises an alert or lands in a review queue. See the `monitor-for-silence` skill.
+7. **Make the stop visible.** A gate that fails closed and tells nobody just moves the silence. Each stop writes a record with the reason and raises an alert or lands in a review queue. Optional: the `monitor-for-silence` skill, a companion skill in the same repo, covers this in more depth.
 8. **Add a test per fix.** One test that sends the bad case and expects the stop.
 
 ## Output
